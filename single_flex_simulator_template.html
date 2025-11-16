@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- [V5] 更新標題和描述 -->
+    <title>LINE Flex Message 範本庫與模擬器</title>
+    <meta name="description" content="一個即時預覽的 LINE Flex Message 視覺化模擬器。從多種範本中選擇，或貼上 JSON 立即查看渲染結果。">
+
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 
+      [V4] Google AdSense 腳本 
+      請將 ca-pub-XXXXXXXXXXXXXXXX 替換為您自己的發布商 ID
+    -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX"
+     crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+            background-color: #f8f9fa; 
+        }
+        .min-h-main {
+            min-height: calc(100vh - 128px); 
+        }
+        #textarea-input:focus {
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+        
+        /* --- 模擬器樣式 --- */
+        .simulator-frame {
+            width: 100%;
+            max-width: 400px;
+            height: 700px;
+            background-color: #ABCDEF; /* LINE 的背景藍色 */
+            border-radius: 0.5rem; /* rounded-lg */
+            border: 8px solid #374151; /* gray-700 */
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+            padding: 1rem; /* p-4 */
+            overflow-y: auto; /* 允許內容滾動 */
+        }
+
+        /* 預覽區的 pre 標籤樣式 (用於顯示錯誤) */
+        .preview-code {
+            background-color: #f3f4f6;
+            border-radius: 0.375rem;
+            padding: 0.75rem;
+            overflow-x: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 0.875rem;
+            color: #1f2937;
+        }
+
+        /* --- Flex 元件基礎樣式 --- */
+        .flex-bubble {
+            background-color: #ffffff;
+            border-radius: 0.75rem; /* [V3 修正] 增加圓角 (rounded-xl) */
+            box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            overflow: hidden; /* 確保圓角裁切 */
+        }
+        .flex-layout-baseline {
+            display: flex;
+            align-items: baseline;
+        }
+        .flex-layout-baseline img {
+            vertical-align: baseline;
+        }
+        
+        /* [V5] 範本庫 Tab 樣式 (Tab 面板切換) */
+        .category-tab-btn {
+            @apply px-4 py-2 text-sm font-medium rounded-md transition-colors duration-200 ease-in-out;
+        }
+        .category-tab-btn.active {
+            @apply bg-blue-600 text-white shadow-md;
+        }
+        .category-tab-btn:not(.active) {
+            @apply text-gray-600 hover:bg-gray-100;
+        }
+        
+        /* [V5] 範本按鈕樣式 */
+        .template-btn {
+             @apply w-full px-3 py-2 text-left text-sm font-medium text-gray-700 bg-gray-50 rounded-lg hover:bg-gray-100 border border-gray-200 transition-all duration-150 ease-in-out;
+        }
+        .template-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05);
+        }
+        
+    </style>
+</head>
+<body>
+
+    <!-- 1. 頁首 Header -->
+    <header class="bg-white shadow-md sticky top-0 z-10">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <!-- Logo / 品牌名稱 -->
+                <div class="flex-shrink-0 flex items-center">
+                    <span class="text-2xl font-bold text-blue-600">FlexTool</span>
+                </div>
+                <!-- 導覽列 -->
+                <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+                    <!-- [V4] 移除 Rich Menu，讓頁面更專注 -->
+                    <a href="#" class="border-blue-500 text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium" aria-current="page">
+                        Flex 範本庫
+                    </a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- 2. 主要內容區 Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 min-h-main">
+        
+        <div class="flex flex-col lg:flex-row gap-8">
+
+            <!-- 主要工具區 (範本 + 編輯器) -->
+            <div class="w-full lg:w-1/2">
+                <!-- [V4] 更新標題和描述 -->
+                <h1 class="text-3xl font-bold text-gray-900 mb-4">LINE Flex Message 範本庫</h1>
+                <p class="text-lg text-gray-600 mb-6">
+                    從下方選擇一個精美範本開始，或在 JSON 編輯區貼上您自己的程式碼。
+                </p>
+
+                <!-- [V5] 升級：範本選擇器 (Tab 面板) -->
+                <div class="bg-white p-6 rounded-lg shadow-xl mb-6">
+                    <h2 class="text-xl font-semibold mb-4">選擇一個範本</h2>
+                    
+                    <!-- 主分類 (Tabs) -->
+                    <div class="mb-4">
+                        <nav class="flex flex-wrap gap-2" id="category-tabs-container">
+                            <button class="category-tab-btn active" data-category="restaurant">🍽️ 餐廳美食</button>
+                            <button class="category-tab-btn" data-category="ecommerce">🛍️ 零售電商</button>
+                            <button class="category-tab-btn" data-category="soho">👤 SOHO/預約</button>
+                            <button class="category-tab-btn" data-category="info">ℹ️ 資訊/卡片</button>
+                        </nav>
+                    </div>
+                    
+                    <!-- 次分類 (範本面板) -->
+                    <div id="template-panels-container" class="mt-4">
+                        <!-- 
+                          [V5] JavaScript 會一次性將所有面板渲染到此處 
+                          預設只有第一個面板 (restaurant) 會顯示
+                        -->
+                    </div>
+                </div>
+
+                <!-- AdSense 廣告區塊 (重要獲利點) - 728x90 Leaderboard -->
+                <div class="mb-6 bg-gray-200 rounded-lg shadow-inner flex items-center justify-center h-[90px] text-gray-500">
+                    (Google AdSense 廣告區塊 1)
+                </div>
+
+                <!-- 工具核心 UI -->
+                <div class="bg-white p-6 rounded-lg shadow-xl">
+                    <h2 class="text-xl font-semibold mb-4">JSON 編輯區 (或自訂範本)</h2>
+                    
+                    <div>
+                        <label for="textarea-input" class="block text-sm font-medium text-gray-700">輸入 JSON：</label>
+                        <!-- [V4] 移除大型 placeholder -->
+                        <textarea id="textarea-input" rows="25" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm" placeholder="在此貼上您的 JSON... 或從上方的範本庫選擇。"></textarea>
+                    </div>
+
+                    <!-- 範例：按鈕 -->
+                    <div class="mt-6 flex justify-between items-center">
+                        <span id="copy-status" class="text-sm font-medium text-green-600"></span>
+                        <div class="flex gap-4">
+                            <button type="button" id="copy-btn" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md shadow-sm text-gray-700 bg-white hover:bg-gray-50">
+                                複製 JSON
+                            </button>
+                            <button type="button" id="generate-btn" class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                                模擬
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 模擬器預覽區 -->
+            <aside class="w-full lg:w-1/2 lg:sticky lg:top-24 self-start">
+                <h2 class="text-xl font-semibold mb-4 text-center">即時模擬預覽</h2>
+                
+                <!-- 模擬器手機框架 -->
+                <div class="simulator-frame mx-auto">
+                    <!-- 預覽輸出位置 -->
+                    <div id="preview-output" class="space-y-3">
+                        <!-- JS 渲染結果會注入此處 -->
+                    </div>
+                </div>
+
+                <!-- AdSense 廣告區塊 (重要獲利點) - 300x250 -->
+                <div class="mt-6 bg-gray-200 rounded-lg shadow-inner flex items-center justify-center h-[250px] text-gray-500 max-w-sm mx-auto">
+                    (Google AdSense 廣告區塊 2)
+                </div>
+            </aside>
+
+        </div>
+
+    </main>
+
+    <!-- 3. 頁尾 Footer -->
+    <footer class="bg-gray-800 text-white h-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
+            <p class="text-sm text-gray-400">&copy; 2025 您的品牌. All rights reserved.</p>
+            <p class="text-sm text-gray-400">
+                <a href="#" class="hover:text-white">隱私權政策</a>
+            </p>
+        </div>
+    </footer>
+
+    <!-- 核心 JavaScript 邏輯 (Flex 渲染引擎) -->
+    <script>
+        // [V4] 範本資料庫
+        const templateDatabase = {
+            "restaurant": [
+                {
+                    "key": "brown-cafe",
+                    "name": "Brown Cafe (食記)",
+                    "json": {
+                        "type": "flex", "altText": "Brown Cafe", "contents": {
+                            "type": "bubble", "hero": { "type": "image", "url": "https://developers-resource.landpress.line.me/fx/img/01_1_cafe.png", "size": "full", "aspectRatio": "20:13", "aspectMode": "cover" },
+                            "body": {
+                                "type": "box", "layout": "vertical", "contents": [
+                                    { "type": "text", "text": "Brown Cafe", "weight": "bold", "size": "xl" },
+                                    { "type": "box", "layout": "baseline", "margin": "md", "contents": [
+                                        { "type": "icon", "size": "sm", "url": "https://developers-resource.landpress.line.me/fx/img/review_gold_star_28.png" },
+                                        { "type": "icon", "size": "sm", "url": "https://developers-resource.landpress.line.me/fx/img/review_gold_star_28.png" },
+                                        { "type": "icon", "size": "sm", "url": "https://developers-resource.landpress.line.me/fx/img/review_gold_star_28.png" },
+                                        { "type": "icon", "size": "sm", "url": "https://developers-resource.landpress.line.me/fx/img/review_gold_star_28.png" },
+                                        { "type": "icon", "size": "sm", "url": "https://developers-resource.landpress.line.me/fx/img/review_gray_star_28.png" },
+                                        { "type": "text", "text": "4.0", "size": "sm", "color": "#999999", "margin": "md", "flex": 0 }
+                                    ]},
+                                    { "type": "box", "layout": "vertical", "margin": "lg", "spacing": "sm", "contents": [
+                                        { "type": "box", "layout": "baseline", "spacing": "sm", "contents": [
+                                            { "type": "text", "text": "Place", "color": "#aaaaaa", "size": "sm", "flex": 1 },
+                                            { "type": "text", "text": "Flex Tower, 7-7-4 Midori-ku, Tokyo", "wrap": true, "color": "#666666", "size": "sm", "flex": 5 }
+                                        ]},
+                                        { "type": "box", "layout": "baseline", "spacing": "sm", "contents": [
+                                            { "type": "text", "text": "Time", "color": "#aaaaaa", "size": "sm", "flex": 1 },
+                                            { "type": "text", "text": "10:00 - 23:00", "wrap": true, "color": "#666666", "size": "sm", "flex": 5 }
+                                        ]}
+                                    ]}
+                                ]
+                            },
+                            "footer": { "type": "box", "layout": "vertical", "spacing": "sm", "contents": [
+                                { "type": "button", "style": "primary", "height": "sm", "action": { "type": "uri", "label": "CALL", "uri": "https://line.me/" } },
+                                { "type": "button", "style": "link", "height": "sm", "action": { "type": "uri", "label": "WEBSITE", "uri": "https://line.me/" } }
+                            ]}
+                        }
+                    }
+                },
+                {
+                    "key": "coupon",
+                    "name": "優惠券 (Coupon)",
+                    "json": {
+                        "type": "flex", "altText": "您有一張優惠券", "contents": {
+                            "type": "bubble", "size": "mega",
+                            "header": { "type": "box", "layout": "vertical", "contents": [
+                                { "type": "text", "text": "好友限定優惠券", "color": "#ffffff", "size": "lg", "weight": "bold" }
+                            ], "backgroundColor": "#EC4899", "paddingTop": "19px", "paddingAll": "12px", "paddingBottom": "16px" },
+                            "body": { "type": "box", "layout": "vertical", "contents": [
+                                { "type": "text", "text": "全館商品 85 折", "size": "xl", "weight": "bold" },
+                                { "type": "box", "layout": "vertical", "margin": "lg", "spacing": "sm", "contents": [
+                                    { "type": "text", "text": "使用期限：", "size": "sm", "color": "#555555" },
+                                    { "type": "text", "text": "2025 年 12 月 31 日 23:59", "size": "md", "color": "#111111", "weight": "bold" }
+                                ]}
+                            ], "paddingTop": "26px", "paddingBottom": "36px" },
+                            "footer": { "type": "box", "layout": "vertical", "contents": [
+                                { "type": "button", "text": "立即使用", "action": { "type": "uri", "label": "立即使用", "uri": "https://line.me/" }, "style": "primary", "color": "#EC4899" }
+                            ]}
+                        }
+                    }
+                }
+            ],
+            "ecommerce": [
+                {
+                    "key": "product-card",
+                    "name": "商品卡 (Product Card)",
+                    "json": {
+                        "type": "flex", "altText": "新品上市", "contents": {
+                            "type": "bubble", "hero": { "type": "image", "url": "https://placehold.co/800x600/3B82F6/FFFFFF?text=New+Item", "size": "full", "aspectMode": "cover", "aspectRatio": "4:3" },
+                            "body": { "type": "box", "layout": "vertical", "spacing": "sm", "contents": [
+                                { "type": "text", "text": "新款保溫瓶 (天空藍)", "wrap": true, "weight": "bold", "size": "lg" },
+                                { "type": "box", "layout": "baseline", "contents": [
+                                    { "type": "text", "text": "NT$799", "wrap": true, "weight": "bold", "size": "xl", "flex": 0, "color": "#EF4444" },
+                                    { "type": "text", "text": "NT$999", "wrap": true, "weight": "regular", "size": "sm", "flex": 0, "decoration": "line-through", "color": "#999999", "margin": "md" }
+                                ]}
+                            ]},
+                            "footer": { "type": "box", "layout": "vertical", "spacing": "sm", "contents": [
+                                { "type": "button", "style": "primary", "action": { "type": "uri", "label": "加入購物車", "uri": "https://line.me/" }, "color": "#3B82F6" },
+                                { "type": "button", "action": { "type": "uri", "label": "查看更多", "uri": "https://line.me/" } }
+                            ]}
+                        }
+                    }
+                }
+            ],
+            "soho": [
+                {
+                    "key": "booking-confirm",
+                    "name": "預約確認 (Booking)",
+                    "json": {
+                        "type": "flex", "altText": "預約確認", "contents": {
+                            "type": "bubble", "size": "mega",
+                            "header": { "type": "box", "layout": "vertical", "contents": [
+                                { "type": "text", "text": "預約確認通知", "color": "#ffffff", "size": "lg", "weight": "bold" }
+                            ], "backgroundColor": "#10B981" },
+                            "body": { "type": "box", "layout": "vertical", "spacing": "md", "contents": [
+                                { "type": "text", "text": "您已預約成功！", "size": "xl", "weight": "bold" },
+                                { "type": "box", "layout": "vertical", "margin": "lg", "spacing": "sm", "contents": [
+                                    { "type": "box", "layout": "baseline", "spacing": "sm", "contents": [
+                                        { "type": "text", "text": "項目", "color": "#aaaaaa", "size": "sm", "flex": 2 },
+                                        { "type": "text", "text": "一對一教練課", "wrap": true, "color": "#666666", "size": "sm", "flex": 5 }
+                                    ]},
+                                    { "type": "box", "layout": "baseline", "spacing": "sm", "contents": [
+                                        { "type": "text", "text": "時間", "color": "#aaaaaa", "size": "sm", "flex": 2 },
+                                        { "type": "text", "text": "11月20日 (三) 14:30", "wrap": true, "color": "#666666", "size": "sm", "flex": 5 }
+                                    ]}
+                                ]}
+                            ]},
+                            "footer": { "type": "box", "layout": "vertical", "spacing": "sm", "contents": [
+                                { "type": "button", "style": "link", "action": { "type": "uri", "label": "取消或更改預約", "uri": "https://line.me/" } }
+                            ]}
+                        }
+                    }
+                }
+            ],
+            "info": [
+                {
+                    "key": "news-card",
+                    "name": "新聞卡片 (News)",
+                    "json": {
+                        "type": "flex", "altText": "最新消息", "contents": {
+                            "type": "bubble", "size": "kilo",
+                            "header": { "type": "box", "layout": "vertical", "contents": [
+                                { "type": "text", "text": "最新消息", "color": "#ffffff", "weight": "bold" }
+                            ], "backgroundColor": "#0EA5E9" },
+                            "hero": { "type": "image", "url": "https://placehold.co/600x400/0EA5E9/FFFFFF?text=NEWS", "size": "full", "aspectRatio": "20:13", "aspectMode": "cover" },
+                            "body": { "type": "box", "layout": "vertical", "spacing": "sm", "contents": [
+                                { "type": "text", "text": "網站 v3.0 已正式上線！", "wrap": true, "weight": "bold", "size": "md" },
+                                { "type": "text", "text": "我們很高興地宣布，新版官方網站已... (閱讀更多)", "wrap": true, "size": "sm", "color": "#777777" }
+                            ]},
+                            "footer": { "type": "box", "layout": "vertical", "spacing": "sm", "contents": [
+                                { "type": "button", "style": "primary", "action": { "type": "uri", "label": "閱讀全文", "uri": "https://line.me/" }, "color": "#0EA5E9", "height": "sm" }
+                            ]}
+                        }
+                    }
+                }
+            ]
+        };
+
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const inputArea = document.getElementById('textarea-input');
+            const outputArea = document.getElementById('preview-output');
+            const generateBtn = document.getElementById('generate-btn');
+            const copyBtn = document.getElementById('copy-btn');
+            const copyStatus = document.getElementById('copy-status');
+            
+            // [V5] 範本庫 UI 元素
+            const categoryTabsContainer = document.getElementById('category-tabs-container');
+            const templatePanelsContainer = document.getElementById('template-panels-container');
+
+            // --- [V5] 範本庫邏輯 (Tab 面板切換) ---
+            
+            // 一次性渲染所有面板和按鈕
+            function initializeTemplatePanels() {
+                let panelsHtml = '';
+                const categories = Object.keys(templateDatabase);
+                
+                categories.forEach((category, index) => {
+                    const templates = templateDatabase[category] || [];
+                    const isHidden = (index !== 0) ? 'hidden' : ''; // 預設只顯示第一個
+                    
+                    let buttonsHtml = '';
+                    if (templates.length === 0) {
+                        buttonsHtml = `<p class="text-sm text-gray-500">此分類尚無範本。</p>`;
+                    } else {
+                        buttonsHtml = `
+                            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                ${templates.map(template => `
+                                    <button class="template-btn" data-template-key="${template.key}">
+                                        ${template.name}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        `;
+                    }
+                    
+                    panelsHtml += `
+                        <div id="panel-${category}" class="template-panel ${isHidden}">
+                            ${buttonsHtml}
+                        </div>
+                    `;
+                });
+                
+                templatePanelsContainer.innerHTML = panelsHtml;
+                
+                // 綁定所有新按鈕的事件
+                bindTemplateButtonEvents();
+            }
+
+            // 綁定範本按鈕點擊事件 (事件委派)
+            function bindTemplateButtonEvents() {
+                templatePanelsContainer.addEventListener('click', (e) => {
+                    // 確保點擊的是按鈕
+                    const btn = e.target.closest('.template-btn');
+                    if (!btn) return;
+
+                    const key = btn.dataset.templateKey;
+                    let templateJson = null;
+                    
+                    // 遍歷所有分類來尋找 key
+                    for (const category in templateDatabase) {
+                        const found = templateDatabase[category].find(t => t.key === key);
+                        if (found) {
+                            templateJson = found.json;
+                            break;
+                        }
+                    }
+
+                    if (templateJson) {
+                        // 載入 JSON 到編輯器 (格式化)
+                        inputArea.value = JSON.stringify(templateJson, null, 2);
+                        // 立即觸發模擬
+                        renderPreview();
+                        // 捲動到編輯器頂部
+                        inputArea.scrollTop = 0;
+                    }
+                });
+            }
+
+            // 綁定主分類 Tab 點擊事件
+            categoryTabsContainer.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'BUTTON') return;
+                
+                const category = e.target.dataset.category;
+                
+                // 更新 Tab 樣式
+                categoryTabsContainer.querySelectorAll('.category-tab-btn').forEach(tab => {
+                    tab.classList.remove('active');
+                });
+                e.target.classList.add('active');
+                
+                // 切換面板顯示
+                templatePanelsContainer.querySelectorAll('.template-panel').forEach(panel => {
+                    if (panel.id === `panel-${category}`) {
+                        panel.classList.remove('hidden');
+                    } else {
+                        panel.classList.add('hidden');
+                    }
+                });
+            });
+            
+            // 初始化範本庫
+            initializeTemplatePanels();
+
+
+            // --- Flex 屬性到 Tailwind Class 的映射 ---
+            const flexMapper = {
+                // 將 'md' 轉換為 'mt-4' 或 'space-y-4'
+                spacingToClass: (prop, layout) => {
+                    // 'layout' 決定是 space-x 還是 space-y
+                    const axis = (layout === 'horizontal') ? 'space-x' : 'space-y';
+                    switch (prop) {
+                        case 'none': return `${axis}-0`;
+                        case 'xs': return `${axis}-1`;
+                        case 'sm': return `${axis}-2`;
+                        case 'md': return `${axis}-4`;
+                        case 'lg': return `${axis}-6`;
+                        case 'xl': return `${axis}-8`;
+                        case 'xxl': return `${axis}-10`;
+                        default: return prop ? `${axis}-[${prop}]` : '';
+                    }
+                },
+                // 將 'md' 轉換為 'mt-4' (LINE 的 margin 主要是 marginTop)
+                marginToClass: (prop) => {
+                    switch (prop) {
+                        case 'none': return 'mt-0';
+                        case 'xs': return 'mt-1';
+                        case 'sm': return 'mt-2';
+                        case 'md': return 'mt-4';
+                        case 'lg': return 'mt-6';
+                        case 'xl': return 'mt-8';
+                        case 'xxl': return 'mt-10';
+                        default: return prop ? `mt-[${prop}]` : '';
+                    }
+                },
+                // 將 'sm' 轉換為 'text-sm'
+                sizeToClass: (prop, componentType = 'text') => {
+                    // [V3 修正] 新增 componentType 參數，用於 icon
+                    if (componentType === 'icon') {
+                        switch (prop) {
+                            case 'xxs': return 'w-3 h-3';
+                            case 'xs': return 'w-4 h-4';
+                            case 'sm': return 'w-5 h-5'; // 20px
+                            case 'md': return 'w-6 h-6';
+                            case 'lg': return 'w-8 h-8';
+                            case 'xl': return 'w-10 h-10';
+                            case 'xxl': return 'w-12 h-12';
+                            default: return prop ? `w-[${prop}] h-[${prop}]` : 'w-5 h-5';
+                        }
+                    }
+                    // 預設 (text)
+                    // [V3 修正] 補全遺失的 switch 語句
+                    switch (prop) {
+                        case 'xxs': return 'text-xs';
+                        case 'xs': return 'text-sm';
+                        case 'sm': return 'text-sm';
+                        case 'md': return 'text-base';
+                        case 'lg': return 'text-lg';
+                        case 'xl': return 'text-xl';
+                        case 'xxl': return 'text-2xl';
+                        case '3xl': return 'text-3xl';
+                        case '4xl': return 'text-4xl';
+                        case '5xl': return 'text-5xl';
+                        default: return prop ? `text-[${prop}]` : 'text-base';
+                    }
+                },
+                // 將 'center' 轉換為 'text-center' 或 'justify-center'
+                alignToClass: (prop, componentType) => {
+                    if (componentType === 'text') {
+                        switch (prop) {
+                            case 'start': return 'text-left';
+                            case 'end': return 'text-right';
+                            case 'center': return 'text-center';
+                            default: return 'text-left';
+                        }
+                    } else if (componentType === 'box') {
+                        // For box items-alignment
+                        switch (prop) {
+                            case 'start': return 'items-start';
+                            case 'end': return 'items-end';
+                            case 'center': return 'items-center';
+                            case 'flex-start': return 'items-start';
+                            case 'flex-end': return 'items-end';
+                            default: return 'items-stretch'; // 預設
+                        }
+                    }
+                    return '';
+                },
+                // For box justify-content
+                justifyToClass: (prop) => {
+                     switch (prop) {
+                        case 'flex-start': return 'justify-start';
+                        case 'flex-end': return 'justify-end';
+                        case 'center': return 'justify-center';
+                        case 'space-between': return 'justify-between';
+                        case 'space-around': return 'justify-around';
+                        case 'space-evenly': return 'justify-evenly';
+                        default: return 'justify-start'; // 預設
+                    }
+                },
+                // 按鈕樣式
+                buttonStyleToClass: (style) => {
+                    if (style === 'primary') return 'bg-green-600 hover:bg-green-700 text-white'; // [V3 修正] 預設改為綠色
+                    if (style === 'secondary') return 'bg-gray-200 hover:bg-gray-300 text-gray-800'; // OK
+                    if (style === 'link') return 'text-blue-600 hover:underline'; // OK
+                    return 'bg-white hover:bg-gray-100 text-gray-800 border border-gray-300'; // default
+                },
+                // [V3 修正] 按鈕高度
+                buttonHeightToClass: (height) => {
+                    if (height === 'sm') return 'py-2'; // 較小的高度
+                    return 'py-3'; // 預設高度
+                },
+                // [V2 修正] Flex Grow 屬性
+                flexToStyle: (prop) => {
+                    // flex: 0 (default), flex: 1 (grow), flex: 2 (grow 2x)
+                    if (prop === undefined || prop === null) return 'flex-grow: 0;';
+                    return `flex-grow: ${prop};`;
+                }
+            };
+            
+            // --- 核心渲染函式 ---
+
+            // 主按鈕事件
+            generateBtn.addEventListener('click', renderPreview);
+            
+            // [V4] 移除立即載入，改為由範本庫觸發或手動觸發
+            // renderPreview(); 
+            // [V4] 預設載入第一個範本
+            (() => {
+                const firstCategory = Object.keys(templateDatabase)[0];
+                const firstTemplate = templateDatabase[firstCategory][0];
+                if (firstTemplate) {
+                    inputArea.value = JSON.stringify(firstTemplate.json, null, 2);
+                    renderPreview();
+                }
+            })();
+
+
+            // 渲染預覽
+            function renderPreview() {
+                const rawInput = inputArea.value;
+                outputArea.innerHTML = ''; // 清除舊預覽
+
+                if (!rawInput.trim()) {
+                    outputArea.innerHTML = `<div class="p-4 text-center text-gray-500">請在左側貼上 JSON 或選擇範本</div>`;
+                    return;
+                }
+
+                try {
+                    const jsonData = JSON.parse(rawInput);
+                    
+                    if (jsonData.type !== 'flex' || !jsonData.contents) {
+                         throw new Error('這不是一個有效的 Flex Message JSON (缺少 "type: flex" 或 "contents")');
+                    }
+
+                    // 成功，開始渲染
+                    const flexHtml = renderFlexMessage(jsonData.contents);
+                    outputArea.innerHTML = flexHtml;
+
+                } catch (e) {
+                    // 渲染或解析失敗
+                    outputArea.innerHTML = `
+                        <div class="p-4 rounded-lg bg-red-50 border border-red-200">
+                            <h4 class="font-bold text-red-700">❌ 渲染失敗</h4>
+                            <pre class="preview-code text-red-600 text-xs mt-2"><code>${e.message}</code></pre>
+                        </div>`;
+                }
+            }
+
+            // 渲染 Flex Message (Bubble 或 Carousel)
+            function renderFlexMessage(contents) {
+                if (contents.type === 'bubble') {
+                    return renderBubble(contents);
+                }
+                if (contents.type === 'carousel') {
+                    // 輪播：使用水平滾動
+                    let bubblesHtml = contents.contents.map(renderBubble).join('');
+                    return `
+                        <div class="w-full overflow-x-auto flex space-x-3 pb-4">
+                            ${bubblesHtml}
+                        </div>
+                    `;
+                }
+                throw new Error(`不支援的頂層類型: ${contents.type}`);
+            }
+
+            // 渲染單個 Bubble
+            function renderBubble(bubble) {
+                if (bubble.type !== 'bubble') return '';
+                
+                // 輪播中的氣泡需要固定寬度
+                const sizeClass = bubble.size === 'giga' ? 'w-[300px]' : 
+                                  bubble.size === 'mega' ? 'w-[280px]' :
+                                  bubble.size === 'kilo' ? 'w-[240px]' :
+                                  bubble.size === 'micro' ? 'w-[160px]' :
+                                  bubble.size === 'nano' ? 'w-[120px]' :
+                                  'w-full'; // 預設或 carousel 外
+
+                const headerHtml = bubble.header ? renderComponent(bubble.header, bubble, 'header') : '';
+                const heroHtml = bubble.hero ? renderComponent(bubble.hero, bubble) : '';
+                const bodyHtml = bubble.body ? renderComponent(bubble.body, bubble, 'body') : '';
+                const footerHtml = bubble.footer ? renderComponent(bubble.footer, bubble, 'footer') : '';
+
+                return `
+                    <div class="flex-bubble ${sizeClass} flex-shrink-0 flex flex-col">
+                        ${heroHtml}
+                        ${headerHtml}
+                        ${bodyHtml}
+                        ${footerHtml}
+                    </div>
+                `;
+            }
+
+            // 遞迴渲染元件 (Box, Text, Image, etc.)
+            function renderComponent(comp, bubble, role = null) {
+                // [V2 修正] 處理 flex
+                const flexStyle = flexMapper.flexToStyle(comp.flex);
+                /*
+                 * [V3 修正] 處理 margin (LINE 的 margin 主要是 marginTop)
+                 * [V2 修正] 處理 layout='baseline' 的 align-self (gravity)
+                */
+                const margin = flexMapper.marginToClass(comp.margin);
+                // 'gravity' in LINE is 'align-self' in Flexbox
+                // [V3.3 修正] 移除 'gravity' 的重複宣告
+                const gravity = comp.gravity ? `self-${comp.gravity === 'top' ? 'start' : comp.gravity === 'bottom' ? 'end' : 'auto'}` : '';
+
+                // 處理 action (click event)
+                // [V3.3 修正] 移除 'action' 的重複宣告
+                const action = comp.action ? 'cursor-pointer' : '';
+
+                switch (comp.type) {
+                    case 'box': {
+                        const layout = comp.layout || 'vertical';
+                        const layoutClass = layout === 'vertical' ? 'flex flex-col' : 
+                                            layout === 'horizontal' ? 'flex flex-row' : 
+                                            'flex-layout-baseline';
+                        
+                        const spacing = flexMapper.spacingToClass(comp.spacing, layout);
+                        const paddingAll = comp.paddingAll ? `p-[${comp.paddingAll}]` : '';
+                        const paddingTop = comp.paddingTop ? `pt-[${comp.paddingTop}]` : '';
+                        const paddingBottom = comp.paddingBottom ? `pb-[${comp.paddingBottom}]` : '';
+                        const paddingStart = comp.paddingStart ? `ps-[${comp.paddingStart}]` : '';
+                        const paddingEnd = comp.paddingEnd ? `pe-[${comp.paddingEnd}]` : '';
+                        
+                        const justification = flexMapper.justifyToClass(comp.justifyContent);
+                        // [V3.2 修正] 
+                        // 當 layout=baseline 時，不可覆蓋 align-items
+                        // 預設 'stretch' (align-items-stretch)
+                        // [V3.3 修正] 當 layout=baseline 時, 'alignItems' 應被忽略
+                        const alignment = (layout !== 'baseline') ? flexMapper.alignToClass(comp.alignItems || 'stretch', 'box') : '';
+
+
+                        // [V3 修正] 處理預設 Padding
+                        let paddingClasses = `${paddingAll} ${paddingTop} ${paddingBottom} ${paddingStart} ${paddingEnd}`;
+                        if (paddingClasses.trim() === '') {
+                            // [V3 新增] 區塊預設 Padding
+                            if (role === 'header' || role === 'footer') {
+                                paddingClasses = 'p-4'; // 預設 p-4
+                            } else if (role === 'body') {
+                                paddingClasses = 'p-6'; // 預設 p-6
+                            }
+                        }
+                        
+                        // 遞迴渲染子元件
+                        const contentsHtml = (comp.contents && Array.isArray(comp.contents))
+                            ? comp.contents.map(c => renderComponent(c, bubble)).join('') 
+                            : '';
+                        
+                        return `
+                            <div 
+                                class="flex-box ${layoutClass} ${spacing} ${margin} ${paddingClasses} ${justification} ${alignment} ${gravity} ${action}" 
+                                style="${flexStyle}"
+                            >
+                                ${contentsHtml}
+                            </div>
+                        `;
+                    }
+                    case 'text': {
+                        const size = flexMapper.sizeToClass(comp.size, 'text');
+                        const align = flexMapper.alignToClass(comp.align, 'text');
+                        const weight = comp.weight === 'bold' ? 'font-bold' : 'font-normal';
+                        const wrap = comp.wrap ? 'whitespace-normal' : 'whitespace-nowrap truncate'; // [V2 修正] 支援換行
+                        const color = comp.color ? `color: ${comp.color}` : '';
+                        
+                        // [V2 修正] 處理 layout='baseline' 的 align-self (gravity)
+                        // 'gravity' in LINE is 'align-self' in Flexbox
+                        // (已移至函式頂部)
+
+                        // 處理 text 內容，將 \n 轉為 <br>
+                        const textContent = comp.text ? comp.text.replace(/\n/g, '<br>') : '';
+                        
+                        return `
+                            <p 
+                                class="flex-text ${size} ${align} ${weight} ${wrap} ${margin} ${gravity} ${action}" 
+                                style="${flexStyle} ${color}"
+                            >
+                                ${textContent}
+                            </p>
+                        `;
+                    }
+                    case 'image': {
+                        const size = comp.size === 'full' ? 'w-full' : 
+                                     comp.size ? `w-[${comp.size}]` : 'w-full';
+                        const aspectRatio = comp.aspectRatio ? `aspect-[${comp.aspectRatio.replace(':', '/')}]` : '';
+                        const aspectMode = comp.aspectMode === 'cover' ? 'object-cover' : 'object-contain';
+                        
+                        // [V2 修正] 處理 layout='baseline' 的 align-self (gravity)
+                        // 'gravity' in LINE is 'align-self' in Flexbox
+                        // (已移至函式頂部)
+
+                        return `
+                            <div 
+                                class="flex-image ${margin} ${gravity} ${action} ${size} ${aspectRatio} overflow-hidden" 
+                                style="${flexStyle}"
+                            >
+                                <img src="${comp.url}" alt="Flex Image" class="w-full h-full ${aspectMode}">
+                            </div>
+                        `;
+                    }
+                    case 'button': {
+                        const style = flexMapper.buttonStyleToClass(comp.style);
+                        const height = flexMapper.buttonHeightToClass(comp.height); // [V3 修正]
+                        const color = comp.color ? `background-color: ${comp.color}; border-color: ${comp.color}; color: #ffffff;` : ''; // 自訂顏色
+                        
+                        // [V2 修正] 處理 layout='baseline' 的 align-self (gravity)
+                        // (已移至函式頂部)
+
+                        return `
+                            <a 
+                                href="${comp.action.uri || '#'}" 
+                                target="_blank" 
+                                rel="noopener noreferrer" 
+                                class="flex-button block w-full text-center font-bold rounded-md transition-colors duration-200 ${height} ${style} ${margin} ${gravity}" 
+                                style="${flexStyle} ${color}"
+                            >
+                                ${comp.action.label}
+                            </a>
+                        `;
+                    }
+                    case 'spacer': {
+                        const size = flexMapper.spacingToClass(comp.size, 'vertical').replace('space-y', 'h'); // 將 'space-y-4' 轉為 'h-4'
+                        return `<div class="flex-spacer ${size}" style="${flexStyle}"></div>`;
+                    }
+                    // [V3 新增] Icon 元件
+                    case 'icon': {
+                        const size = flexMapper.sizeToClass(comp.size, 'icon');
+                        // (gravity 已在函式頂部處理)
+                        
+                        return `
+                            <img 
+                                src="${comp.url}" 
+                                alt="Flex Icon" 
+                                class="flex-icon ${size} ${margin} ${gravity}" 
+                                style="${flexStyle}"
+                            >
+                        `;
+                    }
+                    default:
+                        console.warn('Unhandled component type:', comp.type);
+                        return `<!-- Unhandled: ${comp.type} -->`;
+                }
+            }
+
+            // --- Utility: Copy to Clipboard ---
+            copyBtn.addEventListener('click', () => {
+                const textToCopy = inputArea.value;
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(textToCopy).then(() => {
+                        copyStatus.textContent = '已複製！';
+                        setTimeout(() => copyStatus.textContent = '', 2000);
+                    }).catch(err => {
+                        copyStatus.textContent = '複製失敗';
+                        console.error('Copy failed', err);
+                    });
+                } else {
+                    // 備用 (舊版瀏覽器)
+                    inputArea.select();
+                    document.execCommand('copy');
+                    copyStatus.textContent = '已複製！';
+                    setTimeout(() => copyStatus.textContent = '', 2000);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
